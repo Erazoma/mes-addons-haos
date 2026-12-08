@@ -139,9 +139,10 @@ def _extract_json(text: str) -> Dict[str, Any]:
     return out
 
 def _call_gemini(image_b64: str, name: str, api_key: str) -> Dict[str, Any]:
+    # Utiliser le nom de modèle actuel (gemini-1.5-flash-latest ou gemini-1.5-flash-002)
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-1.5-flash:generateContent?key={api_key}"
+        f"gemini-1.5-flash-latest:generateContent?key={api_key}"
     )
     payload = {
         "contents": [{
@@ -154,6 +155,9 @@ def _call_gemini(image_b64: str, name: str, api_key: str) -> Dict[str, Any]:
     }
     with httpx.Client(timeout=60) as client:
         r = client.post(url, json=payload)
+        # Log détaillé en cas d'erreur
+        if r.status_code != 200:
+            logger.error(f"Gemini API error {r.status_code}: {r.text}")
         r.raise_for_status()
         data = r.json()
     text = ""

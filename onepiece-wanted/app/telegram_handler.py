@@ -85,9 +85,29 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"Motif : {crime}"
     )
 
-    # Send photo + document
-    await message.reply_photo(InputFile(poster_path), caption=caption)
-    await message.reply_document(InputFile(poster_path))
+    # Send photo + document with error handling
+    try:
+        # Verify file exists and is readable
+        if not os.path.exists(poster_path):
+            raise FileNotFoundError(f"Fichier affiche introuvable: {poster_path}")
+        
+        file_size = os.path.getsize(poster_path)
+        logger.info(f"Envoi de l'affiche: {poster_path} ({file_size} bytes)")
+        
+        # Send as photo (with caption)
+        await message.reply_photo(InputFile(poster_path), caption=caption)
+        # Send as document (full quality)
+        await message.reply_document(InputFile(poster_path))
+        
+    except Exception as e:
+        logger.error(f"Erreur envoi Telegram: {e}")
+        # Try sending as document only if photo failed
+        try:
+            await message.reply_document(InputFile(poster_path), caption=caption)
+        except Exception as e2:
+            logger.error(f"Échec envoi document: {e2}")
+            await message.reply_text(f"❌ Erreur lors de l'envoi de l'affiche: {e}")
+        return
 
     await message.reply_text("💾 L'affiche a été sauvegardée dans le dossier partagé HAOS.")
 

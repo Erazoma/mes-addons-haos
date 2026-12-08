@@ -1,7 +1,10 @@
 import os
+import logging
 from typing import Optional
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "assets", "templates", "wanted_template.png")
 
@@ -36,6 +39,7 @@ def compose_wanted(face_image_path: str, name: str, bounty: int,
     template_path = template_path or DEFAULT_TEMPLATE
     if os.path.exists(template_path):
         poster = Image.open(template_path).convert("RGB")
+        logger.debug(f"Template chargé depuis {template_path}")
     else:
         # Fallback: create a parchment-like template
         W, H = 1200, 1700
@@ -43,6 +47,7 @@ def compose_wanted(face_image_path: str, name: str, bounty: int,
         draw = ImageDraw.Draw(poster)
         draw.rectangle([20, 20, W - 20, H - 20], outline=(80, 50, 30), width=8)
         draw.rectangle([40, 40, W - 40, H - 40], outline=(120, 80, 50), width=3)
+        logger.warning(f"Template non trouvé, utilisation du fallback par défaut")
 
     W, H = poster.size
 
@@ -52,10 +57,15 @@ def compose_wanted(face_image_path: str, name: str, bounty: int,
     photo_w = int(W * 0.70)
     photo_h = int(H * 0.50)
 
-    face = Image.open(face_image_path).convert("RGB")
-    face = ImageOps.exif_transpose(face)
-    face = ImageOps.fit(face, (photo_w, photo_h) , method=Image.LANCZOS)
-    poster.paste(face, (photo_x, photo_y))
+    try:
+        face = Image.open(face_image_path).convert("RGB")
+        face = ImageOps.exif_transpose(face)
+        face = ImageOps.fit(face, (photo_w, photo_h), method=Image.LANCZOS)
+        poster.paste(face, (photo_x, photo_y))
+        logger.debug(f"Visage incrusté depuis {face_image_path}")
+    except Exception as e:
+        logger.error(f"Erreur lors du traitement du visage: {e}")
+        raise
 
     draw = ImageDraw.Draw(poster)
 
@@ -91,11 +101,33 @@ def compose_wanted(face_image_path: str, name: str, bounty: int,
     symbol_font = _load_font(int(H * 0.045))
     draw.text((int(W * 0.13), int(H * 0.86)), "฿", fill=(110, 20, 20), font=symbol_font)
 
-    # Optional vintage look
+    # Optional vintage look - FIX: use Image.blend instead of alpha_composite
     if apply_vintage:
-        overlay = Image.new("RGBA", poster.size, (120, 90, 50, 20))
-        poster = Image.alpha_composite(poster.convert("RGBA"), overlay).convert("RGB")
+        try:
+            # Create vintage overlay as RGB to avoid alpha_composite issues
+            overlay = Image.new("RGB", poster.size, (120, 90, 50))
+            # Blend with 15% opacity
+            poster = Image.blend(poster, overlay, 0.15)
+            logger.debug("Filtre vintage appliqué")
+        except Exception as e:
+            logger.warning(f"Erreur filtre vintage, ignoré: {e}")
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    poster.save(output_path, format="PNG", quality=95)
+    # Save as PNG without quality parameter (PNG is lossless)
+    poster.save(output_path, format="PNG")
+    logger.info(f"Affiche générée: {output_path} ({W}x{H})")
+    
+    # Verify the file exists and is valid
+    if os.path.exists(output_path):
+        try:
+            with Image.open(output_path) as img:
+                img.verify()
+            logger.debug("Fichier PNG validé")
+        except Exception as e:
+            logger.error(f"Fichier PNG invalide: {e}")
+            raise
+    else:
+        logger.error(f"Fichier non créé: {output_path}")
+        raise FileNotFoundError(f"Fichier non créé: {output_path}")
+    
     return output_path
