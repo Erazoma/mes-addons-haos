@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>One Piece Wanted Poster Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg:#0f0f23; --card:#1a1a3e; --text:#e8e8f0; --accent:#ff2a6e; --muted:#a0a0c0; }
+        body { font-family: 'Roboto', sans-serif; background: var(--bg); color: var(--text); margin:0; min-height:100vh; }
+        h1, h2, h3 { font-family: 'Playfair Display', serif; }
+        .card { background: var(--card); border-radius: 12px; padding: 1.5rem; margin: 1rem 0; }
+        .btn { background: var(--accent); color:#fff; padding:.6rem 1.2rem; border:none; border-radius:6px; cursor:pointer; font-weight:500; }
+        .btn:hover { opacity:.9; }
+        .placeholder { color: var(--muted); }
+    </style>
+</head>
+<body class="p-4">
+    <div class="max-w-3xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold mb-2">One Piece Wanted Poster Generator</h1>
+            <p class="text-[var(--muted)]">Générez vos affiches de recherche pirates instantanément</p>
+        </header>
+        <section class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div class="card placeholder">
+                <p>Aucune affiche générée pour le moment.</p>
+                <p class="text-sm mt-2">Téléchargez une photo via Telegram ou utilisez l'interface web.</p>
+            </div>
+        </section>
+    </div>
+</body>
+</html>
