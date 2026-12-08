@@ -28,6 +28,14 @@ async def lifespan(app: FastAPI):
     
     # Construction et démarrage du bot Telegram seulement si token fourni
     config = load_config()
+    
+    # Masquer les clés dans les logs
+    safe_config = config.copy()
+    for key in ["telegram_bot_token", "gemini_api_key", "openrouter_api_key"]:
+        if safe_config.get(key):
+            safe_config[key] = "********"
+    logger.info(f"Configuration chargée (clés masquées) : {safe_config}")
+    
     token = config.get("telegram_bot_token", "")
     if token and token.strip():
         telegram_app = build_application()

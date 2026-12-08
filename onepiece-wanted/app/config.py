@@ -31,7 +31,6 @@ def load_config() -> Dict[str, Any]:
         try:
             with open(cfg_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            logger.info(f"Configuration chargée : {data}")
             merged = dict(DEFAULTS)
             merged.update(data)
             return merged
@@ -52,7 +51,6 @@ def load_config() -> Dict[str, Any]:
     for env_key, cfg_key in env_map.items():
         if env_key in os.environ:
             val = os.environ[env_key]
-            logger.debug(f"Variable env {env_key}={val}")
             if cfg_key == "allowed_chat_ids":
                 try:
                     result[cfg_key] = json.loads(val)
@@ -62,7 +60,6 @@ def load_config() -> Dict[str, Any]:
                 result[cfg_key] = val.lower() in ("1", "true", "yes", "on")
             else:
                 result[cfg_key] = val
-    logger.info(f"Configuration par défaut/env : {result}")
     return result
 
 
