@@ -32,3 +32,12 @@ def save_generation(telegram_id: str, name: str, bounty: int, epithet: str,
     )
     conn.commit()
     conn.close()
+def get_history():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM generations ORDER BY id DESC LIMIT 50")
+    rows = cur.fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+

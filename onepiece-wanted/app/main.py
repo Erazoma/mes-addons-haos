@@ -5,11 +5,12 @@ import tempfile
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, UploadFile, File
+from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
 from .config import load_config, logger
-from .database import init_db
+from .database import init_db, get_history
 from .telegram_handler import build_application
 from .face_engine import detect_faces
 
@@ -58,15 +59,34 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="One Piece Wanted Poster Generator", lifespan=lifespan)
 
-# Servir les fichiers statiques (CSS/JS) depuis le dossier web/static
+# Dossier web
 web_dir = os.path.join(os.path.dirname(__file__), "..", "web")
 static_dir = os.path.join(web_dir, "static")
+templates_dir = os.path.join(web_dir, "templates")
+
 if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
     logger.info(f"Statiques servis depuis {static_dir}")
 
 
-# Détection de visage via l'interface web (pour choisir la zone du visage)
+# Page d'accueil de l'interface Ingress HAOS
+@app.get("/", response_class=HTMLResponse)
+async def home_page():
+    index_path = os.path.join(templates_dir, "index.html")
+    if os.path.exists(index_path):
+        with open(index_path, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read())
+    return HTMLResponse(content="<h1>One Piece Wanted Poster Generator</h1><p>Add-on opérationnel !</p>")
+
+
+# Récupération de l'historique des affiches
+@app.get("/api/history")
+async def api_history():
+    history = get_history()
+    return {"generations": history, "count": len(history)}
+
+
+# Endpoint de détection de visage
 @app.post("/detect_faces")
 async def detect_faces_api(image: UploadFile = File(...)):
     contents = await image.read()
