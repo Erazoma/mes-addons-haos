@@ -1,61 +1,35 @@
 name: One Piece Wanted Poster Generator
-description: Add-on générateur d'affiche Wanted One Piece pour Home Assistant OS
 version: "1.0.0"
 slug: onepiece-wanted
-init: false
-boot: auto
-ingress: true
-ingress_port: 8099
-startup: application
+description: Add-on générateur d'affiche Wanted One Piece pour Home Assistant OS
+url: https://github.com/Erazoma/mes-addons-haos
 arch:
   - aarch64
   - amd64
   - armhf
   - armv7
   - i386
-
+boot: auto
+startup: application
+init: false
+ingress: true
+ingress_port: 8099
 options:
-  telegram_bot_token:
-    name: Token du bot Telegram
-    description: Token fourni par @BotFather
-    default: ""
-    type: string
-  allowed_chat_ids:
-    name: IDs Chat autorisés
-    description: Chat IDs séparés par des virgules (optionnel, laisser vide pour tous)
-    default: ""
-    type: string
-  ai_provider:
-    name: Fournisseur IA
-    description: Choix du fournisseur d'analyse IA pour la prime
-    default: "gemini"
-    type: enum
-    enum:
-      - gemini
-      - openrouter
-      - offline
-  gemini_api_key:
-    name: Clé API Gemini
-    description: Clé gratuite depuis Google AI Studio (https://aistudio.google.com/)
-    default: ""
-    type: string
-  openrouter_api_key:
-    name: Clé API OpenRouter
-    description: Clé gratuite ou low-cost depuis openrouter.ai
-    default: ""
-    type: string
-  openrouter_model:
-    name: Modèle OpenRouter
-    description: Modèle multimodal à utiliser (ex: google/gemini-2.0-flash-exp:free)
-    default: "google/gemini-2.0-flash-exp:free"
-    type: string
-  apply_vintage_filter:
-    name: Appliquer filtre vintage
-    description: Ajouter un effet sépia/grain au poster pour un style parchemin ancien
-    default: true
-    type: boolean
-  save_folder:
-    name: Dossier de sauvegarde
-    description: Dossier HAOS où enregistrer les affiches générées
-    default: "/share/wanted_posters"
-    type: string
+  telegram_bot_token: ""
+  allowed_chat_ids: ""
+  ai_provider: "gemini"
+  gemini_api_key: ""
+  openrouter_api_key: ""
+  openrouter_model: "google/gemini-2.0-flash-exp:free"
+  apply_vintage_filter: true
+  save_folder: "/share/wanted_posters"
+schema:
+  telegram_bot_token: str
+  allowed_chat_ids: str
+  ai_provider: list(gemini|openrouter|offline)
+  gemini_api_key: str
+  openrouter_api_key: str
+  openrouter_model: str
+  apply_vintage_filter: bool
+  save_folder: str
+
