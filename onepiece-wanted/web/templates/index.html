@@ -83,7 +83,8 @@
     <script>
         async function loadTemplates() {
             try {
-                const res = await fetch('/api/templates');
+                const res = await fetch('api/templates');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
                 const container = document.getElementById('templatesList');
                 container.innerHTML = '';
@@ -107,7 +108,8 @@
 
         async function loadPosters() {
             try {
-                const res = await fetch('/api/history');
+                const res = await fetch('api/history');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
                 const container = document.getElementById('postersGrid');
                 container.innerHTML = '';
@@ -116,7 +118,7 @@
                     return;
                 }
                 data.generations.forEach(p => {
-                    const posterUrl = p.poster_path ? `/api/posters/${p.poster_path.split('/').pop()}` : null;
+                    const posterUrl = p.poster_url || (p.poster_path ? `api/posters/${p.poster_path.split('/').pop()}` : null);
                     const div = document.createElement('div');
                     div.className = 'poster-item p-3 border border-[var(--muted)] rounded bg-[#0f0f23]';
                     div.innerHTML = `
@@ -125,7 +127,7 @@
                             <div class="font-bold text-sm">${p.name || 'Inconnu'}</div>
                             <div class="text-[var(--accent)] text-sm">Prime: ${p.bounty_amount ? p.bounty_amount.toLocaleString() : '?'} Berrys</div>
                             <div class="text-[var(--muted)] text-xs mt-1">${p.epithet || ''}</div>
-                            <button onclick="window.open('/api/posters/${p.poster_path ? p.poster_path.split('/').pop() : ''}', '_blank')" class="text-xs mt-2 text-[var(--accent)] underline">💾 Télécharger</button>
+                            <button onclick="window.open('${posterUrl}', '_blank')" class="text-xs mt-2 text-[var(--accent)] underline">💾 Télécharger</button>
                         </div>`;
                     container.appendChild(div);
                 });
@@ -145,7 +147,7 @@
             formData.append('image', fileInput.files[0]);
             formData.append('name', nameInput.value || '');
             try {
-                const res = await fetch('/api/generate_web', { method: 'POST', body: formData });
+                const res = await fetch('api/generate_web', { method: 'POST', body: formData });
                 const data = await res.json();
                 const resultDiv = document.getElementById('generateResult');
                 resultDiv.classList.remove('hidden');
@@ -167,7 +169,7 @@
                     resultDiv.className = 'mt-4 p-4 bg-red-900/30 border border-red-500 rounded';
                     resultDiv.innerHTML = `<p>Erreur : ${data.error || 'Inconnue'}</p>`;
                 }
-            } catch(e) { alert('Erreur lors de la génération'); }
+            } catch(e) { alert('Erreur lors de la génération: ' + e.message); }
             finally { btn.innerHTML = originalText; btn.disabled = false; }
         };
 
@@ -182,7 +184,7 @@
             if (!fileInput.files[0]) { alert('Veuillez sélectionner un fichier'); btn.innerHTML = originalText; btn.disabled = false; return; }
             formData.append('template', fileInput.files[0]);
             try {
-                const res = await fetch('/api/upload_template', { method: 'POST', body: formData });
+                const res = await fetch('api/upload_template', { method: 'POST', body: formData });
                 const data = await res.json();
                 const resultDiv = document.getElementById('templateResult');
                 resultDiv.classList.remove('hidden');
@@ -195,7 +197,7 @@
                     resultDiv.className = 'mt-3 p-3 bg-red-900/30 border border-red-500 rounded text-sm';
                     resultDiv.innerHTML = `❌ ${data.error || 'Erreur inconnue'}`;
                 }
-            } catch(e) { alert('Erreur lors de l\'upload'); }
+            } catch(e) { alert('Erreur lors de l\'upload: ' + e.message); }
             finally { btn.innerHTML = originalText; btn.disabled = false; }
         };
 

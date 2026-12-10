@@ -4,7 +4,7 @@ import os
 import tempfile
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
@@ -79,11 +79,34 @@ async def home_page():
     return HTMLResponse(content="<h1>One Piece Wanted Poster Generator</h1><p>Add-on opérationnel !</p>")
 
 
-# Récupération de l'historique des affiches
+# Récupération de l'historique des affiches (avec fix Ingress root_path)
 @app.get("/api/history")
 async def api_history():
-    history = get_history()
-    return {"generations": history, "count": len(history)}
+    try:
+        # Logs détaillés pour diagnostic
+        from .database import DB_PATH
+        logger.info(f"Demande d'historique - DB utilisée: {DB_PATH}")
+        
+        if not DB_PATH.exists():
+            logger.warning(f"DB non trouvée à {DB_PATH}, tentative d'initialisation")
+            init_db()
+        
+        history = get_history()
+        logger.info(f"Historique récupéré: {len(history)} génération(s)")
+        
+        # Convertir les chemins pour le client (supprimer le préfixe /share/wanted_posters/)
+        safe_history = []
+        for gen in history:
+            safe_gen = dict(gen)
+            if gen.get('poster_path'):
+                safe_gen['poster_filename'] = os.path.basename(gen['poster_path'])
+                safe_gen['poster_url'] = f"/api/posters/{os.path.basename(gen['poster_path'])}"
+            safe_history.append(safe_gen)
+        
+        return {"generations": safe_history, "count": len(history)}
+    except Exception as e:
+        logger.exception(f"Erreur lors de la récupération de l'historique: {e}")
+        return {"generations": [], "count": 0, "error": str(e)}
 
 
 # Upload de template personnalisé via l'interface web
@@ -159,7 +182,7 @@ async def serve_poster(filename: str):
 
 # Endpoint de génération manuelle depuis l'interface web
 @app.post("/api/generate_web")
-async def generate_web(image: UploadFile = File(...), name: str = ""):
+async def generate_web(image: UploadFile = File(...), name: str = Form("")):
     config = load_config()
     save_folder = config.get("save_folder", "/share/wanted_posters")
     os.makedirs(save_folder, exist_ok=True)
