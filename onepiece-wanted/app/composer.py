@@ -33,6 +33,31 @@ def _fit_text(draw: ImageDraw.ImageDraw, text: str, max_width: int, start_size: 
         size -= 4
     return _load_font(12)
 
+
+def _letterbox(image: Image.Image, target_size: tuple[int, int]) -> Image.Image:
+    """Resize image preserving aspect ratio, pad with letterbox to fill target_size."""
+    target_w, target_h = target_size
+    img_w, img_h = image.size
+
+    # Calculate scale to fit within target while preserving aspect ratio
+    scale = min(target_w / img_w, target_h / img_h)
+    new_w = int(img_w * scale)
+    new_h = int(img_h * scale)
+
+    # Resize image
+    resized = image.resize((new_w, new_h), Image.LANCZOS)
+
+    # Create new image with target size (filled with a neutral color - matching template background)
+    letterboxed = Image.new("RGB", (target_w, target_h), (245, 235, 210))
+
+    # Paste centered
+    paste_x = (target_w - new_w) // 2
+    paste_y = (target_h - new_h) // 2
+    letterboxed.paste(resized, (paste_x, paste_y))
+
+    return letterboxed
+
+
 def compose_wanted(face_image_path: str, name: str, bounty: int,
                    output_path: str, template_path: Optional[str] = None,
                    apply_vintage: bool = True) -> str:
@@ -86,7 +111,8 @@ def compose_wanted(face_image_path: str, name: str, bounty: int,
     try:
         face = Image.open(face_image_path).convert("RGB")
         face = ImageOps.exif_transpose(face)
-        face = ImageOps.fit(face, (photo_w, photo_h), method=Image.LANCZOS)
+        # Letterbox: resize preserving aspect ratio, pad to fill target area
+        face = _letterbox(face, (photo_w, photo_h))
         poster.paste(face, (photo_x, photo_y))
         logger.debug(f"Visage incrusté depuis {face_image_path}")
     except Exception as e:

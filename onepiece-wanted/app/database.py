@@ -1,10 +1,16 @@
 import sqlite3
 from pathlib import Path
+import os
 
-DB_PATH = Path("/data/one_piece_wanted.db")
+def get_db_path(config=None):
+    """Get database path from config or environment, with fallback."""
+    if config and config.get("database_path"):
+        return Path(config["database_path"])
+    return Path(os.environ.get("ONE_PIECE_DB_PATH", "/data/one_piece_wanted.db"))
 
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
+def init_db(config=None):
+    db_path = get_db_path(config)
+    conn = sqlite3.connect(db_path)
     cur = conn.cursor()
     cur.execute("""
         CREATE TABLE IF NOT EXISTS generations (
@@ -23,8 +29,9 @@ def init_db():
     conn.close()
 
 def save_generation(telegram_id: str, name: str, bounty: int, epithet: str,
-                     crime_motive: str, face_img: str, poster_img: str, status: str):
-    conn = sqlite3.connect(DB_PATH)
+                     crime_motive: str, face_img: str, poster_img: str, status: str, config=None):
+    db_path = get_db_path(config)
+    conn = sqlite3.connect(db_path)
     cur = conn.cursor()
     cur.execute(
         "INSERT INTO generations (telegram_id, name, bounty_amount, epithet, crime_motive, face_image_path, poster_path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -32,8 +39,10 @@ def save_generation(telegram_id: str, name: str, bounty: int, epithet: str,
     )
     conn.commit()
     conn.close()
-def get_history():
-    conn = sqlite3.connect(DB_PATH)
+
+def get_history(config=None):
+    db_path = get_db_path(config)
+    conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
     cur.execute("SELECT * FROM generations ORDER BY id DESC LIMIT 50")

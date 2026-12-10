@@ -116,7 +116,7 @@ def analyze_bounty(image_bytes: bytes, name: str, config: Dict[str, Any],
 def _extract_json(text: str) -> Dict[str, Any]:
     text = text.strip()
     if text.startswith("`"):
-        text = text.strip("")
+        text = text.strip("`")
         if text.startswith("json"):
             text = text[4:]
     start = text.find("{")

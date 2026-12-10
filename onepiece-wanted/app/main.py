@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 import uvicorn
 
 from .config import load_config, logger
-from .database import init_db, get_history
+from .database import init_db, get_history, save_generation
 from .telegram_handler import build_application
 from .face_engine import detect_faces
 
@@ -22,21 +22,21 @@ telegram_app = None
 async def lifespan(app: FastAPI):
     """Gestion du cycle de vie : démarrage DB + bot Telegram (si token) + serveur web."""
     global telegram_app
-    
-    # Initialisation de la base de données
-    init_db()
-    logger.info("Base de données initialisée")
-    
+
     # Construction et démarrage du bot Telegram seulement si token fourni
     config = load_config()
-    
+
     # Masquer les clés dans les logs
     safe_config = config.copy()
     for key in ["telegram_bot_token", "gemini_api_key", "openrouter_api_key"]:
         if safe_config.get(key):
             safe_config[key] = "********"
     logger.info(f"Configuration chargée (clés masquées) : {safe_config}")
-    
+
+    # Initialisation de la base de données
+    init_db(config)
+    logger.info("Base de données initialisée")
+
     token = config.get("telegram_bot_token", "")
     if token and token.strip():
         telegram_app = build_application()
@@ -46,9 +46,9 @@ async def lifespan(app: FastAPI):
         logger.info("Bot Telegram démarré (polling)")
     else:
         logger.warning("Aucun token Telegram fourni - bot non démarré (mode interface web uniquement)")
-    
+
     yield
-    
+
     # Arrêt propre
     logger.info("Arrêt de l'addon...")
     if telegram_app:
@@ -83,17 +83,18 @@ async def home_page():
 @app.get("/api/history")
 async def api_history():
     try:
-        # Logs détaillés pour diagnostic
-        from .database import DB_PATH
-        logger.info(f"Demande d'historique - DB utilisée: {DB_PATH}")
-        
-        if not DB_PATH.exists():
-            logger.warning(f"DB non trouvée à {DB_PATH}, tentative d'initialisation")
-            init_db()
-        
-        history = get_history()
+        config = load_config()
+        from .database import get_db_path
+        db_path = get_db_path(config)
+        logger.info(f"Demande d'historique - DB utilisée: {db_path}")
+
+        if not db_path.exists():
+            logger.warning(f"DB non trouvée à {db_path}, tentative d'initialisation")
+            init_db(config)
+
+        history = get_history(config)
         logger.info(f"Historique récupéré: {len(history)} génération(s)")
-        
+
         # Convertir les chemins pour le client (supprimer le préfixe /share/wanted_posters/)
         safe_history = []
         for gen in history:
@@ -102,7 +103,7 @@ async def api_history():
                 safe_gen['poster_filename'] = os.path.basename(gen['poster_path'])
                 safe_gen['poster_url'] = f"/api/posters/{os.path.basename(gen['poster_path'])}"
             safe_history.append(safe_gen)
-        
+
         return {"generations": safe_history, "count": len(history)}
     except Exception as e:
         logger.exception(f"Erreur lors de la récupération de l'historique: {e}")
@@ -202,8 +203,8 @@ async def generate_web(image: UploadFile = File(...), name: str = Form("")):
         template_path = config.get("template_path", "")
         poster_path = os.path.join(save_folder, f"web_{os.urandom(8).hex()}.png")
         compose_wanted(tmp_path, pirate_name, bounty, poster_path, template_path=template_path if template_path else None, apply_vintage=config.get("apply_vintage_filter", True))
-        init_db()
-        save_generation("web", pirate_name, bounty, epithet, crime, tmp_path, poster_path, "done")
+        init_db(config)
+        save_generation("web", pirate_name, bounty, epithet, crime, tmp_path, poster_path, "done", config)
         poster_filename = os.path.basename(poster_path)
         return {"status": "success", "name": pirate_name, "bounty_amount": bounty, "epithet": epithet, "crime_motive": crime, "poster_url": f"/api/posters/{poster_filename}", "poster_path": poster_path}
     except Exception as e:

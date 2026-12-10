@@ -74,8 +74,8 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # Save DB
     try:
-        init_db()
-        save_generation(chat_id, name, bounty, epithet, crime, face_path, poster_path, "done")
+        init_db(CONFIG)
+        save_generation(chat_id, name, bounty, epithet, crime, face_path, poster_path, "done", CONFIG)
     except Exception as e:
         logger.error(f"DB error: {e}")
 

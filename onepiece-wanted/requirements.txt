@@ -1,7 +1,7 @@
-fastapi==0.165.2
-uvicorn==0.56.0
-python-telegram-bot==21.9
-pillow==13.0.0
-opencv-python-headless==5.1.0.95
-httpx==0.29.0
-python-multipart==0.0.34
+fastapi>=0.165.2,<0.166.0
+uvicorn>=0.56.0,<0.57.0
+python-telegram-bot>=21.9,<22.0
+pillow>=13.0.0,<14.0.0
+opencv-python-headless>=5.1.0.95,<5.2.0
+httpx>=0.29.0,<0.30.0
+python-multipart>=0.0.34,<0.1.0

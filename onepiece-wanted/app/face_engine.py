@@ -23,6 +23,5 @@ def crop_face(image_path: str, boxes: list[tuple[int, int, int, int]]):
     img = cv2.imread(image_path)
     if img is None:
         return None
-    resized = cv2.resize(img, (0, 0))  # placeholder
     cropped = img[y:y+h, x:x+w]
     return Image.fromarray(cv2.cvtColor(cropped, cv2.COLOR_BGR2RGB))

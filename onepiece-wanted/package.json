@@ -1,0 +1,12 @@
+{
+  "name": "onepiece-wanted",
+  "version": "1.0.7",
+  "description": "One Piece Wanted Poster Generator for Home Assistant OS",
+  "scripts": {
+    "build:css": "tailwindcss -i ./web/static/css/input.css -o ./web/static/css/output.css --minify",
+    "watch:css": "tailwindcss -i ./web/static/css/input.css -o ./web/static/css/output.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.0"
+  }
+}

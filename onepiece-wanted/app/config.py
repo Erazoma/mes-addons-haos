@@ -21,6 +21,8 @@ DEFAULTS: Dict[str, Any] = {
     "openrouter_model": "google/gemini-2.0-flash-exp:free",
     "apply_vintage_filter": True,
     "save_folder": "/share/wanted_posters",
+    "template_path": "",
+    "database_path": "/data/one_piece_wanted.db",
 }
 
 def load_config() -> Dict[str, Any]:
@@ -33,6 +35,16 @@ def load_config() -> Dict[str, Any]:
                 data = json.load(f)
             merged = dict(DEFAULTS)
             merged.update(data)
+            # Ensure allowed_chat_ids is a list
+            if "allowed_chat_ids" in merged:
+                if isinstance(merged["allowed_chat_ids"], str):
+                    try:
+                        merged["allowed_chat_ids"] = json.loads(merged["allowed_chat_ids"])
+                    except Exception:
+                        # Try comma-separated fallback
+                        merged["allowed_chat_ids"] = [cid.strip() for cid in merged["allowed_chat_ids"].split(",") if cid.strip()]
+                elif not isinstance(merged["allowed_chat_ids"], list):
+                    merged["allowed_chat_ids"] = []
             return merged
         except Exception as e:
             logger.error(f"Erreur lecture options.json : {e}")
@@ -46,6 +58,7 @@ def load_config() -> Dict[str, Any]:
         "OPENROUTER_MODEL": "openrouter_model",
         "APPLY_VINTAGE_FILTER": "apply_vintage_filter",
         "SAVE_FOLDER": "save_folder",
+        "DATABASE_PATH": "database_path",
     }
     result = dict(DEFAULTS)
     for env_key, cfg_key in env_map.items():
@@ -55,7 +68,7 @@ def load_config() -> Dict[str, Any]:
                 try:
                     result[cfg_key] = json.loads(val)
                 except Exception:
-                    result[cfg_key] = []
+                    result[cfg_key] = [cid.strip() for cid in val.split(",") if cid.strip()]
             elif cfg_key == "apply_vintage_filter":
                 result[cfg_key] = val.lower() in ("1", "true", "yes", "on")
             else:
