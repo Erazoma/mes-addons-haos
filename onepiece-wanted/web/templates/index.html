@@ -16,20 +16,192 @@
         .btn { background: var(--accent); color:#fff; padding:.6rem 1.2rem; border:none; border-radius:6px; cursor:pointer; font-weight:500; }
         .btn:hover { opacity:.9; }
         .placeholder { color: var(--muted); }
+        .poster-item { cursor: pointer; transition: transform 0.2s; }
+        .poster-item:hover { transform: scale(1.05); }
+        .template-selector { border: 2px solid var(--muted); border-radius: 8px; padding: 0.5rem; cursor: pointer; }
+        .template-selector.selected { border-color: var(--accent); background: rgba(255, 42, 110, 0.1); }
+        .hidden { display: none; }
+        .loading { display: inline-block; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,.3); border-radius: 50%; border-top-color: var(--accent); animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
 <body class="p-4">
-    <div class="max-w-3xl mx-auto">
+    <div class="max-w-6xl mx-auto">
         <header class="text-center mb-8">
-            <h1 class="text-3xl font-bold mb-2">One Piece Wanted Poster Generator</h1>
+            <h1 class="text-3xl font-bold mb-2">🏴‍☠️ One Piece Wanted Poster Generator</h1>
             <p class="text-[var(--muted)]">Générez vos affiches de recherche pirates instantanément</p>
         </header>
-        <section class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <div class="card placeholder">
-                <p>Aucune affiche générée pour le moment.</p>
-                <p class="text-sm mt-2">Téléchargez une photo via Telegram ou utilisez l'interface web.</p>
+
+        <section class="card mb-6">
+            <h2 class="text-xl font-bold mb-4">Génération rapide (Web)</h2>
+            <form id="generateForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm mb-1">Photo du pirate</label>
+                    <input type="file" id="webImage" accept="image/*" class="block w-full text-sm text-[var(--muted)]">
+                </div>
+                <div>
+                    <label class="block text-sm mb-1">Nom du pirate</label>
+                    <input type="text" id="webName" placeholder="Ex: Capitaine Luffy" class="w-full px-3 py-2 bg-[#0f0f23] border border-[var(--muted)] rounded">
+                </div>
+                <div class="flex items-end">
+                    <button type="submit" id="generateBtn" class="btn w-full">🏴‍☠️ Générer</button>
+                </div>
+            </form>
+            <div id="generateResult" class="mt-4 hidden"></div>
+        </section>
+
+        <section class="card mb-6">
+            <h2 class="text-xl font-bold mb-4">Template personnalisé</h2>
+            <p class="text-sm text-[var(--muted)] mb-3">Uploadez votre propre template Wanted (PNG, JPG, WEBP)</p>
+            <form id="templateForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm mb-1">Fichier template</label>
+                    <input type="file" id="templateFile" accept="image/png, image/jpeg, image/webp" class="block w-full text-sm text-[var(--muted)]">
+                </div>
+                <div class="flex items-end">
+                    <button type="submit" id="templateBtn" class="btn w-full">📤 Upload Template</button>
+                </div>
+            </form>
+            <div id="templateResult" class="mt-3 hidden text-sm"></div>
+            <div class="mt-4">
+                <h3 class="text-sm font-bold mb-2">Templates disponibles</h3>
+                <div id="templatesList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+            </div>
+        </section>
+
+        <section class="card mb-6">
+            <h2 class="text-xl font-bold mb-4">Galerie des affiches générées</h2>
+            <div id="postersGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                <div class="col-span-full placeholder text-center py-8">
+                    <p>Aucune affiche générée pour le moment.</p>
+                    <p class="text-sm mt-2">Envoyez une photo via Telegram ou utilisez le formulaire ci-dessus.</p>
+                </div>
             </div>
         </section>
     </div>
+
+    <script>
+        async function loadTemplates() {
+            try {
+                const res = await fetch('/api/templates');
+                const data = await res.json();
+                const container = document.getElementById('templatesList');
+                container.innerHTML = '';
+                if (data.count === 0) {
+                    container.innerHTML = '<p class="text-[var(--muted)] text-sm">Aucun template personnalisé. Utilisez le formulaire ci-dessus pour en uploader un.</p>';
+                    return;
+                }
+                data.templates.forEach(t => {
+                    const div = document.createElement('div');
+                    div.className = 'template-selector p-2 text-center';
+                    div.innerHTML = `<img src="${t.url}" alt="${t.filename}" class="w-full h-24 object-cover rounded mb-1"><div class="text-xs truncate">${t.filename}</div>`;
+                    div.onclick = () => {
+                        document.querySelectorAll('.template-selector').forEach(el => el.classList.remove('selected'));
+                        div.classList.add('selected');
+                        localStorage.setItem('selected_template', t.path);
+                    };
+                    container.appendChild(div);
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        async function loadPosters() {
+            try {
+                const res = await fetch('/api/history');
+                const data = await res.json();
+                const container = document.getElementById('postersGrid');
+                container.innerHTML = '';
+                if (data.count === 0) {
+                    container.innerHTML = '<div class="col-span-full placeholder text-center py-8"><p>Aucune affiche générée pour le moment.</p><p class="text-sm mt-2">Envoyez une photo via Telegram ou utilisez le formulaire ci-dessus.</p></div>';
+                    return;
+                }
+                data.generations.forEach(p => {
+                    const posterUrl = p.poster_path ? `/api/posters/${p.poster_path.split('/').pop()}` : null;
+                    const div = document.createElement('div');
+                    div.className = 'poster-item p-3 border border-[var(--muted)] rounded bg-[#0f0f23]';
+                    div.innerHTML = `
+                        ${posterUrl ? `<img src="${posterUrl}" alt="Wanted" class="w-full h-48 object-cover rounded mb-2">` : '<div class="w-full h-48 bg-[var(--card)] rounded flex items-center justify-center text-[var(--muted)] text-xs">Aperçu indisponible</div>'}
+                        <div class="text-center">
+                            <div class="font-bold text-sm">${p.name || 'Inconnu'}</div>
+                            <div class="text-[var(--accent)] text-sm">Prime: ${p.bounty_amount ? p.bounty_amount.toLocaleString() : '?'} Berrys</div>
+                            <div class="text-[var(--muted)] text-xs mt-1">${p.epithet || ''}</div>
+                            <button onclick="window.open('/api/posters/${p.poster_path ? p.poster_path.split('/').pop() : ''}', '_blank')" class="text-xs mt-2 text-[var(--accent)] underline">💾 Télécharger</button>
+                        </div>`;
+                    container.appendChild(div);
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        document.getElementById('generateForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('generateBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="loading"></span> Génération...';
+            btn.disabled = true;
+            const formData = new FormData();
+            const fileInput = document.getElementById('webImage');
+            const nameInput = document.getElementById('webName');
+            if (!fileInput.files[0]) { alert('Veuillez sélectionner une photo'); btn.innerHTML = originalText; btn.disabled = false; return; }
+            formData.append('image', fileInput.files[0]);
+            formData.append('name', nameInput.value || '');
+            try {
+                const res = await fetch('/api/generate_web', { method: 'POST', body: formData });
+                const data = await res.json();
+                const resultDiv = document.getElementById('generateResult');
+                resultDiv.classList.remove('hidden');
+                if (data.status === 'success') {
+                    resultDiv.className = 'mt-4 p-4 bg-green-900/30 border border-green-500 rounded';
+                    resultDiv.innerHTML = `
+                        <div class="flex flex-col md:flex-row gap-4 items-start">
+                            <img src="${data.poster_url}" alt="Wanted" class="w-full md:w-48 h-64 object-cover rounded border border-[var(--muted)]">
+                            <div class="flex-1">
+                                <h3 class="text-xl font-bold mb-1">🏴‍☠️ ${data.name}</h3>
+                                <div class="text-[var(--accent)] text-lg font-bold mb-1">Prime : ${data.bounty_amount.toLocaleString()} Berrys</div>
+                                <div class="text-[var(--muted)] text-sm mb-2">${data.epithet}</div>
+                                <div class="text-xs text-[var(--muted)] mb-2">${data.crime_motive}</div>
+                                <button onclick="window.open('${data.poster_url}', '_blank')" class="btn text-sm">💾 Télécharger l'affiche</button>
+                            </div>
+                        </div>`;
+                    loadPosters();
+                } else {
+                    resultDiv.className = 'mt-4 p-4 bg-red-900/30 border border-red-500 rounded';
+                    resultDiv.innerHTML = `<p>Erreur : ${data.error || 'Inconnue'}</p>`;
+                }
+            } catch(e) { alert('Erreur lors de la génération'); }
+            finally { btn.innerHTML = originalText; btn.disabled = false; }
+        };
+
+        document.getElementById('templateForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('templateBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="loading"></span> Upload...';
+            btn.disabled = true;
+            const formData = new FormData();
+            const fileInput = document.getElementById('templateFile');
+            if (!fileInput.files[0]) { alert('Veuillez sélectionner un fichier'); btn.innerHTML = originalText; btn.disabled = false; return; }
+            formData.append('template', fileInput.files[0]);
+            try {
+                const res = await fetch('/api/upload_template', { method: 'POST', body: formData });
+                const data = await res.json();
+                const resultDiv = document.getElementById('templateResult');
+                resultDiv.classList.remove('hidden');
+                if (data.message) {
+                    resultDiv.className = 'mt-3 p-3 bg-green-900/30 border border-green-500 rounded text-sm';
+                    resultDiv.innerHTML = `✅ ${data.message}`;
+                    fileInput.value = '';
+                    loadTemplates();
+                } else {
+                    resultDiv.className = 'mt-3 p-3 bg-red-900/30 border border-red-500 rounded text-sm';
+                    resultDiv.innerHTML = `❌ ${data.error || 'Erreur inconnue'}`;
+                }
+            } catch(e) { alert('Erreur lors de l\'upload'); }
+            finally { btn.innerHTML = originalText; btn.disabled = false; }
+        };
+
+        loadTemplates();
+        loadPosters();
+        setInterval(loadPosters, 10000);
+    </script>
 </body>
 </html>

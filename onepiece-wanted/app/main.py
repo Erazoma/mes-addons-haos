@@ -86,7 +86,111 @@ async def api_history():
     return {"generations": history, "count": len(history)}
 
 
-# Endpoint de détection de visage
+# Upload de template personnalisé via l'interface web
+@app.post("/api/upload_template")
+async def upload_template(template: UploadFile = File(...)):
+    config = load_config()
+    save_folder = config.get("save_folder", "/share/wanted_posters")
+    os.makedirs(save_folder, exist_ok=True)
+    
+    # Accepter PNG, JPG, WEBP
+    if template.content_type not in ["image/png", "image/jpeg", "image/jpg", "image/webp"]:
+        return {"error": f"Format non supporté: {template.content_type}. Utilisez PNG, JPG ou WEBP."}
+    
+    contents = await template.read()
+    # Nom de fichier propre
+    safe_name = "".join(c if c.isalnum() or c in "._-" else "_" for c in template.filename)
+    template_path = os.path.join(save_folder, f"template_{safe_name}")
+    
+    with open(template_path, "wb") as f:
+        f.write(contents)
+    
+    logger.info(f"Template uploadé: {template_path} ({len(contents)} bytes)")
+    return {
+        "message": f"Template '{safe_name}' uploadé avec succès",
+        "path": template_path,
+        "filename": safe_name,
+        "size": len(contents)
+    }
+
+
+# Liste des templates disponibles
+@app.get("/api/templates")
+async def list_templates():
+    config = load_config()
+    save_folder = config.get("save_folder", "/share/wanted_posters")
+    templates = []
+    if os.path.exists(save_folder):
+        for fname in os.listdir(save_folder):
+            if fname.lower().startswith("template_") and fname.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                fpath = os.path.join(save_folder, fname)
+                templates.append({
+                    "filename": fname,
+                    "path": fpath,
+                    "size": os.path.getsize(fpath),
+                    "url": f"/api/posters/{fname}"
+                })
+    return {"templates": templates, "count": len(templates)}
+
+
+# Servir les affiches et templates générés
+@app.get("/api/posters/{filename}")
+async def serve_poster(filename: str):
+    config = load_config()
+    save_folder = config.get("save_folder", "/share/wanted_posters")
+    # Sécurité: empêcher traversal
+    safe_filename = os.path.basename(filename)
+    file_path = os.path.join(save_folder, safe_filename)
+    
+    if not os.path.exists(file_path):
+        return {"error": "Fichier non trouvé"}
+    
+    # Déterminer le type MIME
+    ext = os.path.splitext(safe_filename)[1].lower()
+    media_type = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp"
+    }.get(ext, "application/octet-stream")
+    
+    return FileResponse(file_path, media_type=media_type)
+
+
+# Endpoint de génération manuelle depuis l'interface web
+@app.post("/api/generate_web")
+async def generate_web(image: UploadFile = File(...), name: str = ""):
+    config = load_config()
+    save_folder = config.get("save_folder", "/share/wanted_posters")
+    os.makedirs(save_folder, exist_ok=True)
+    contents = await image.read()
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+        tmp.write(contents)
+        tmp_path = tmp.name
+    try:
+        from .composer import compose_wanted
+        from .ai_analyzer import analyze_bounty
+        pirate_name = name.strip() or "Pirate Inconnu"
+        ai_result = analyze_bounty(contents, pirate_name, config)
+        bounty = ai_result.get("bounty_amount", 100)
+        epithet = ai_result.get("epithet", "Pirate")
+        crime = ai_result.get("crime_motive", "Non répertorié")
+        template_path = config.get("template_path", "")
+        poster_path = os.path.join(save_folder, f"web_{os.urandom(8).hex()}.png")
+        compose_wanted(tmp_path, pirate_name, bounty, poster_path, template_path=template_path if template_path else None, apply_vintage=config.get("apply_vintage_filter", True))
+        init_db()
+        save_generation("web", pirate_name, bounty, epithet, crime, tmp_path, poster_path, "done")
+        poster_filename = os.path.basename(poster_path)
+        return {"status": "success", "name": pirate_name, "bounty_amount": bounty, "epithet": epithet, "crime_motive": crime, "poster_url": f"/api/posters/{poster_filename}", "poster_path": poster_path}
+    except Exception as e:
+        logger.error(f"Erreur génération web: {e}")
+        return {"error": str(e)}
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
 @app.post("/detect_faces")
 async def detect_faces_api(image: UploadFile = File(...)):
     contents = await image.read()
