@@ -65,6 +65,7 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     poster_path = os.path.join(SAVE_FOLDER, f"wanted_{chat_id}_{name.replace(' ', '_')}.png")
     try:
         compose_wanted(face_path, name, bounty, poster_path,
+                       template_path=CONFIG.get("template_path", ""),
                        apply_vintage=CONFIG.get("apply_vintage_filter", True))
     except Exception as e:
         logger.error(f"Composer error: {e}")

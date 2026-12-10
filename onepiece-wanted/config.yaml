@@ -1,5 +1,5 @@
 name: One Piece Wanted Poster Generator
-version: "1.0.3"
+version: "1.0.4"
 slug: onepiece-wanted
 description: Add-on générateur d'affiche Wanted One Piece pour Home Assistant OS
 url: https://github.com/Erazoma/mes-addons-haos
@@ -23,6 +23,7 @@ options:
   openrouter_model: "google/gemini-2.0-flash-exp:free"
   apply_vintage_filter: true
   save_folder: "/share/wanted_posters"
+  template_path: ""
 schema:
   telegram_bot_token: str
   allowed_chat_ids: str
@@ -32,4 +33,5 @@ schema:
   openrouter_model: str
   apply_vintage_filter: bool
   save_folder: str
+  template_path: str
 

@@ -41,20 +41,46 @@ def compose_wanted(face_image_path: str, name: str, bounty: int,
         poster = Image.open(template_path).convert("RGB")
         logger.debug(f"Template chargé depuis {template_path}")
     else:
-        # Fallback: create a parchment-like template
+        # Fallback: créer un template One Piece intégré de haute qualité
         W, H = 1200, 1700
-        poster = Image.new("RGB", (W, H), (222, 200, 160))
+        # Fond parchemin vieilli One Piece
+        poster = Image.new("RGB", (W, H), (232, 213, 164))
         draw = ImageDraw.Draw(poster)
-        draw.rectangle([20, 20, W - 20, H - 20], outline=(80, 50, 30), width=8)
-        draw.rectangle([40, 40, W - 40, H - 40], outline=(120, 80, 50), width=3)
-        logger.warning(f"Template non trouvé, utilisation du fallback par défaut")
+
+        # Bordures décoratives doubles
+        draw.rectangle([30, 30, W - 30, H - 30], outline=(139, 69, 19), width=12)
+        draw.rectangle([50, 50, W - 50, H - 50], outline=(210, 180, 140), width=4)
+        draw.rectangle([70, 70, W - 70, H - 70], outline=(139, 69, 19), width=2)
+
+        # Texture grain parchemin (bruit léger)
+        import random
+        random.seed(42)
+        for _ in range(15000):
+            x = random.randint(0, W - 1)
+            y = random.randint(0, H - 1)
+            c = random.randint(200, 245)
+            poster.putpixel((x, y), (c, c - 20, c - 40))
+
+        # Zone photo avec cadre décoratif
+        photo_x = int(W * 0.10)
+        photo_y = int(H * 0.18)
+        photo_w = int(W * 0.80)
+        photo_h = int(H * 0.50)
+        draw.rectangle([photo_x - 10, photo_y - 10, photo_x + photo_w + 10, photo_y + photo_h + 10],
+                       outline=(139, 69, 19), width=6)
+        draw.rectangle([photo_x - 5, photo_y - 5, photo_x + photo_w + 5, photo_y + photo_h + 5],
+                       outline=(210, 180, 140), width=2)
+        draw.rectangle([photo_x, photo_y, photo_x + photo_w, photo_y + photo_h],
+                       fill=(245, 235, 210), outline=(139, 69, 19), width=3)
+
+        logger.warning(f"Template non trouvé, utilisation du fallback One Piece intégré")
 
     W, H = poster.size
 
-    # Photo area (inside the poster frame)
-    photo_x = int(W * 0.15)
+    # Photo area (à l'intérieur du cadre du template ou zone par défaut)
+    photo_x = int(W * 0.10)
     photo_y = int(H * 0.18)
-    photo_w = int(W * 0.70)
+    photo_w = int(W * 0.80)
     photo_h = int(H * 0.50)
 
     try:
@@ -69,55 +95,51 @@ def compose_wanted(face_image_path: str, name: str, bounty: int,
 
     draw = ImageDraw.Draw(poster)
 
-    # WANTED header
+    # WANTED header - typographie imposante
     title_font = _load_font(int(H * 0.10))
     title = "WANTED"
     bbox = draw.textbbox((0, 0), title, font=title_font)
     tw = bbox[2] - bbox[0]
-    draw.text(((W - tw) / 2, int(H * 0.03)), title, fill=(90, 20, 20), font=title_font)
+    draw.text(((W - tw) / 2, int(H * 0.02)), title, fill=(139, 0, 0), font=title_font)
 
     # DEAD OR ALIVE
-    sub_font = _load_font(int(H * 0.035))
+    sub_font = _load_font(int(H * 0.04))
     sub = "DEAD OR ALIVE"
     bbox = draw.textbbox((0, 0), sub, font=sub_font)
     tw = bbox[2] - bbox[0]
-    draw.text(((W - tw) / 2, int(H * 0.14)), sub, fill=(60, 30, 20), font=sub_font)
+    draw.text(((W - tw) / 2, int(H * 0.125)), sub, fill=(101, 67, 33), font=sub_font)
 
     # Name below photo
-    name_font = _fit_text(draw, name, int(W * 0.85), int(H * 0.065))
+    name_font = _fit_text(draw, name, int(W * 0.85), int(H * 0.06))
     bbox = draw.textbbox((0, 0), name, font=name_font)
     tw = bbox[2] - bbox[0]
     name_y = photo_y + photo_h + int(H * 0.02)
     draw.text(((W - tw) / 2, name_y), name, fill=(30, 20, 10), font=name_font)
 
-    # Bounty amount
+    # Bounty amount - style One Piece
     bounty_str = f"{bounty:,}-"
-    bounty_font = _load_font(int(H * 0.075))
+    bounty_font = _load_font(int(H * 0.08))
     bbox = draw.textbbox((0, 0), bounty_str, font=bounty_font)
     tw = bbox[2] - bbox[0]
-    draw.text(((W - tw) / 2, int(H * 0.86)), bounty_str, fill=(110, 20, 20), font=bounty_font)
+    draw.text(((W - tw) / 2, int(H * 0.85)), bounty_str, fill=(139, 0, 0), font=bounty_font)
 
     # Berry symbol
-    symbol_font = _load_font(int(H * 0.045))
-    draw.text((int(W * 0.13), int(H * 0.86)), "฿", fill=(110, 20, 20), font=symbol_font)
+    symbol_font = _load_font(int(H * 0.05))
+    draw.text((int(W * 0.10), int(H * 0.85)), "฿", fill=(139, 0, 0), font=symbol_font)
 
-    # Optional vintage look - FIX: use Image.blend instead of alpha_composite
+    # Optional vintage look - léger sépia
     if apply_vintage:
         try:
-            # Create vintage overlay as RGB to avoid alpha_composite issues
-            overlay = Image.new("RGB", poster.size, (120, 90, 50))
-            # Blend with 15% opacity
-            poster = Image.blend(poster, overlay, 0.15)
+            overlay = Image.new("RGB", poster.size, (160, 120, 60))
+            poster = Image.blend(poster, overlay, 0.08)
             logger.debug("Filtre vintage appliqué")
         except Exception as e:
             logger.warning(f"Erreur filtre vintage, ignoré: {e}")
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    # Save as PNG without quality parameter (PNG is lossless)
     poster.save(output_path, format="PNG")
     logger.info(f"Affiche générée: {output_path} ({W}x{H})")
-    
-    # Verify the file exists and is valid
+
     if os.path.exists(output_path):
         try:
             with Image.open(output_path) as img:
@@ -129,5 +151,5 @@ def compose_wanted(face_image_path: str, name: str, bounty: int,
     else:
         logger.error(f"Fichier non créé: {output_path}")
         raise FileNotFoundError(f"Fichier non créé: {output_path}")
-    
+
     return output_path
