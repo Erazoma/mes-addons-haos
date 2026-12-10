@@ -94,16 +94,22 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         file_size = os.path.getsize(poster_path)
         logger.info(f"Envoi de l'affiche: {poster_path} ({file_size} bytes)")
         
+        # Read file content as bytes
+        with open(poster_path, "rb") as f:
+            file_bytes = f.read()
+        
         # Send as photo (with caption)
-        await message.reply_photo(InputFile(poster_path), caption=caption)
+        await message.reply_photo(InputFile(file_bytes, filename=f"wanted_{name.replace(' ', '_')}.png"), caption=caption)
         # Send as document (full quality)
-        await message.reply_document(InputFile(poster_path))
+        await message.reply_document(InputFile(file_bytes, filename=f"wanted_{name.replace(' ', '_')}.png"))
         
     except Exception as e:
         logger.error(f"Erreur envoi Telegram: {e}")
         # Try sending as document only if photo failed
         try:
-            await message.reply_document(InputFile(poster_path), caption=caption)
+            with open(poster_path, "rb") as f:
+                file_bytes = f.read()
+            await message.reply_document(InputFile(file_bytes, filename=f"wanted_{name.replace(' ', '_')}.png"), caption=caption)
         except Exception as e2:
             logger.error(f"Échec envoi document: {e2}")
             await message.reply_text(f"❌ Erreur lors de l'envoi de l'affiche: {e}")
